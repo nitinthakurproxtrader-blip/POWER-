@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HELPER PRO FINAL</title>
+
+<style>
+:root{--neon:#00ff41;--danger:#ff003c;--gold:#ffea00;--bg:#050505}
+body{background:var(--bg);color:#fff;font-family:sans-serif;margin:0}
+.header{text-align:center;padding:20px}
+.name{font-size:32px;font-weight:900;color:#00ff41}
+.box{max-width:400px;margin:auto;padding:20px;border:1px solid #0f0;border-radius:20px;text-align:center}
+.pred{font-size:50px;font-weight:bold}
+.win{color:#00ff41}
+.loss{color:#ff003c}
+table{width:100%;margin-top:10px;font-size:12px}
+td,th{text-align:center;padding:6px}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+<div class="name">HELPER FINAL</div>
+</div>
+
+<div class="box">
+<div id="pid">PERIOD: ---</div>
+<div class="pred" id="pres">WAIT...</div>
+<div id="opp">...</div>
+
+<table>
+<thead>
+<tr><th>PRD</th><th>PRED</th><th>NUM</th><th>RESULT</th></tr>
+</thead>
+<tbody id="log"></tbody>
+</table>
+</div>
+
+<script>
+const BIG=[5,6,7,8,9];
+const SMALL=[0,1,2,3,4];
+
+let lockPred=null;
+let lockOpp=null;
+let lockTime=0;
+
+function trend(list){
+let score=0;
+list.forEach(x=>{
+let n=parseInt(x.number);
+score += n>=5?1:-1;
+});
+return score>0?"BIG":"SMALL";
+}
+
+function getOpp(pred){
+return pred==="BIG"
+? SMALL[Math.floor(Math.random()*SMALL.length)]
+: BIG[Math.floor(Math.random()*BIG.length)];
+}
+
+async function run(){
+setInterval(async()=>{
+try{
+let res=await fetch("https://draw.ar-lottery01.com/WinGo/WinGo_1M/GetHistoryIssuePage.json");
+let data=await res.json();
+let latest=data.data.list[0];
+
+let now=Date.now();
+
+// 🔒 30 sec lock
+if(now-lockTime>30000){
+lockPred=trend(data.data.list.slice(0,10));
+lockOpp=getOpp(lockPred);
+lockTime=now;
+}
+
+// 🎯 UI LIVE opposite change
+let liveOpp=getOpp(lockPred);
+
+let num=parseInt(latest.number);
+let actual=num>=5?"BIG":"SMALL";
+
+// ✅ WIN LOSS CALCULATION (FIXED)
+if(window.lastId && window.lastId!==latest.issueNumber){
+
+let win=false;
+
+if(lockPred===actual) win=true;
+if(num===lockOpp) win=true;
+
+document.getElementById("log").innerHTML=
+`<tr>
+<td>${latest.issueNumber.slice(-3)}</td>
+<td>${lockPred} (${lockOpp})</td>
+<td>${num}</td>
+<td class="${win?'win':'loss'}">${win?'WIN':'LOSS'}</td>
+</tr>` + document.getElementById("log").innerHTML;
+
+}
+
+// update last
+window.lastId=latest.issueNumber;
+
+// UI
+document.getElementById("pid").innerText="PERIOD: "+(BigInt(latest.issueNumber)+1n);
+document.getElementById("pres").innerText=lockPred;
+document.getElementById("opp").innerText="OPPOSITE: "+liveOpp;
+
+}catch(e){}
+},3000);
+}
+
+run();
+</script>
+
+</body>
+</html>
